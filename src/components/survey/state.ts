@@ -19,13 +19,15 @@ export interface AppState {
   lang: SurveyLang;
   rid: string;
   startTime: number;
+  activeMs: number; // active time so far (spec 7.1): pauses > 5 min count as 5 min
   exitAt: string | null;
   g2: Record<string, boolean>;
-  contact: ContactState;
+  contact: ContactState; // in-memory only — never written to the draft (spec 5.5)
   submitted: boolean;
 }
 
-export interface Draft extends AppState {
+// The local draft must never contain personal data (spec 5.5 / acceptance 25).
+export interface Draft extends Omit<AppState, 'contact'> {
   version: 1;
 }
 
@@ -51,10 +53,11 @@ export function shuffleExceptLast<T>(items: T[]): T[] {
 }
 
 export function initialLang(urlLang: string | null, navLang: string | null): SurveyLang {
-  if (urlLang === 'zh' || urlLang === 'ja' || urlLang === 'en') return urlLang;
+  if (urlLang === 'zh' || urlLang === 'ja' || urlLang === 'ko' || urlLang === 'en') return urlLang;
   const nav = (navLang ?? '').toLowerCase();
   if (nav.startsWith('zh')) return 'zh';
   if (nav.startsWith('ja')) return 'ja';
+  if (nav.startsWith('ko')) return 'ko';
   return 'en';
 }
 
@@ -71,6 +74,7 @@ export function initialState(lang: SurveyLang): AppState {
     lang,
     rid: genRid(),
     startTime: 0,
+    activeMs: 0,
     exitAt: null,
     g2: { '1': false, '2': false, '3': false },
     contact: emptyContact(),
@@ -82,7 +86,9 @@ export function saveDraft(state: AppState): void {
   try {
     if (state.submitted) return;
     if (Object.keys(state.answers).length === 0 && state.screen === 'intro') return;
-    localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 1, ...state } satisfies Draft));
+    const copy = { ...state } as Partial<AppState>;
+    delete copy.contact; // never store email/name/company/country in the browser (spec 5.5)
+    localStorage.setItem(DRAFT_KEY, JSON.stringify({ version: 1, ...copy } as Draft));
   } catch {
     // storage may be blocked — fail silently (spec 5.5)
   }

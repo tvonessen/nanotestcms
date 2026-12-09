@@ -235,6 +235,7 @@ function AnswerArea({ ctx }: { ctx: ScreenCtx }) {
                 setAnswer(q.id, { code: o.code, txt: sel?.code === o.code ? sel.txt : undefined });
               }}
               onSpecifyChange={(v) => setSpecify(q, o.code, v)}
+              invalidSignal={invalidSignal}
             />
           ))}
         </div>
@@ -266,6 +267,7 @@ function AnswerArea({ ctx }: { ctx: ScreenCtx }) {
                 specifyValue={cell?.on ? cell.txt : undefined}
                 onSelect={() => toggleMulti(q, o.code)}
                 onSpecifyChange={(v) => setSpecify(q, o.code, v)}
+              invalidSignal={invalidSignal}
               />
             );
           })}
@@ -300,6 +302,7 @@ function AnswerArea({ ctx }: { ctx: ScreenCtx }) {
                 }
                 onSelect={() => toggleRank(q, o.code)}
                 onSpecifyChange={(v) => setSpecify(q, o.code, v)}
+              invalidSignal={invalidSignal}
               />
             ))}
           </div>
@@ -390,6 +393,7 @@ const PRIVACY_LINK_LABEL: Record<SurveyLang, string> = {
   en: 'privacy notice',
   zh: '隐私声明',
   ja: 'プライバシーポリシー',
+  ko: '개인정보 처리방침',
 };
 
 function escapeHtml(s: string): string {

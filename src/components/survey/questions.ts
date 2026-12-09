@@ -24,6 +24,8 @@ export interface OptionDef {
   exclusive?: boolean;
   specify?: boolean;
   specifyPhId?: string;
+  /** spec 3.2 (v1.4): text is required (≥ 2 non-space chars) for these options */
+  specifyRequired?: boolean;
 }
 
 export interface QuestionDef {
@@ -49,13 +51,16 @@ const opt = (code: string, textId: string, extra?: Partial<OptionDef>): OptionDe
 });
 
 const specify = { specify: true };
-const specifyPh = { specify: true, specifyPhId: 'Q10.ph' };
+// "Other (please specify)" (shared text Q01.o4) and ranking "A feature that
+// isn't listed" (Q10.ph) require text — spec 3.2 v1.4 / acceptance 27.
+const specifyReq = { specify: true, specifyRequired: true };
+const specifyPh = { specify: true, specifyPhId: 'Q10.ph', specifyRequired: true };
 
 // Shared option lists (labels are shared across questions per spec appendix A)
 const q02Options = (): OptionDef[] =>
   [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
     .map((n) => opt(String(n), `Q02.o${n}`))
-    .concat([opt('11', 'Q01.o4', specify)]);
+    .concat([opt('11', 'Q01.o4', specifyReq)]);
 
 const q08Options = (): OptionDef[] =>
   [1, 2, 3, 4, 5]
@@ -70,7 +75,7 @@ const q09Options = (): OptionDef[] =>
 const d02Options = (): OptionDef[] =>
   [1, 2, 3, 4, 5, 6, 7]
     .map((n) => opt(String(n), `D02.o${n}`))
-    .concat([opt('8', 'Q01.o4', specify)]);
+    .concat([opt('8', 'Q01.o4', specifyReq)]);
 
 const d06Options = (): OptionDef[] =>
   [1, 2, 3, 4, 5]
@@ -120,7 +125,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
       opt('1', 'Q01.o1'),
       opt('2', 'Q01.o2'),
       opt('3', 'Q01.o3'),
-      opt('4', 'Q01.o4', specify),
+      opt('4', 'Q01.o4', specifyReq),
     ],
     skippable: false,
   },
@@ -139,7 +144,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
     titleId: 'Q03.t',
     options: [1, 2, 3, 4, 5, 6, 7]
       .map((n) => opt(String(n), `Q03.o${n}`))
-      .concat([opt('8', 'Q01.o4', specify)]),
+      .concat([opt('8', 'Q01.o4', specifyReq)]),
     skippable: false,
   },
   Q04: {
@@ -157,7 +162,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
     titleId: 'Q05.t',
     options: [1, 2, 3, 4, 5]
       .map((n) => opt(String(n), `Q05.o${n}`))
-      .concat([opt('6', 'Q05.o6', { exclusive: true }), opt('7', 'Q01.o4', specify)]),
+      .concat([opt('6', 'Q05.o6', { exclusive: true }), opt('7', 'Q01.o4', specifyReq)]),
     skippable: true,
   },
   Q06: {
@@ -168,7 +173,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
     multiMax: 3,
     options: [1, 2, 3, 4, 5, 6, 7, 8]
       .map((n) => opt(String(n), `Q06.o${n}`))
-      .concat([opt('9', 'Q06.o9', { exclusive: true }), opt('10', 'Q01.o4', specify)]),
+      .concat([opt('9', 'Q06.o9', { exclusive: true }), opt('10', 'Q01.o4', specifyReq)]),
     skippable: true,
   },
   Q07: {
@@ -178,7 +183,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
     titleId: 'Q07.t',
     options: [1, 2, 3, 4, 5, 6]
       .map((n) => opt(String(n), `Q07.o${n}`))
-      .concat([opt('7', 'Q01.o4', specify)]),
+      .concat([opt('7', 'Q01.o4', specifyReq)]),
     skippable: true,
   },
   Q08: {
@@ -303,7 +308,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
     multiMax: 3,
     options: [1, 2, 3, 4, 5, 6]
       .map((n) => opt(String(n), `D07.o${n}`))
-      .concat([opt('7', 'D07.o7', { exclusive: true }), opt('8', 'Q01.o4', specify)]),
+      .concat([opt('7', 'D07.o7', { exclusive: true }), opt('8', 'Q01.o4', specifyReq)]),
     skippable: true,
   },
   D08: {
@@ -365,7 +370,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
     multiMax: 2,
     options: [1, 2, 3, 4, 5]
       .map((n) => opt(String(n), `S4.o${n}`))
-      .concat([opt('6', 'Q01.o4', specify)]),
+      .concat([opt('6', 'Q01.o4', specifyReq)]),
     skippable: true,
   },
   S5: {
@@ -385,7 +390,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
       .map((n) => opt(String(n), `S5b.o${n}`))
       .concat([
         opt('4', 'S5b.o4', specify),
-        opt('5', 'Q01.o4', specify),
+        opt('5', 'Q01.o4', specifyReq),
         opt('99', 'Q08.o99', { exclusive: true }),
       ]),
     skippable: true,
@@ -442,7 +447,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
     multiMax: 3,
     options: [1, 2, 3, 4, 5, 6, 7, 8, 9]
       .map((n) => opt(String(n), `R04.o${n}`))
-      .concat([opt('10', 'Q01.o4', specify), opt('11', 'R04.o11', { exclusive: true })]),
+      .concat([opt('10', 'Q01.o4', specifyReq), opt('11', 'R04.o11', { exclusive: true })]),
     skippable: true,
   },
   R05: {
@@ -452,7 +457,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
     titleId: 'R05.t',
     options: [1, 2, 3, 4, 5, 6]
       .map((n) => opt(String(n), `R05.o${n}`))
-      .concat([opt('7', 'Q01.o4', specify), opt('8', 'R05.o8', { exclusive: true })]),
+      .concat([opt('7', 'Q01.o4', specifyReq), opt('8', 'R05.o8', { exclusive: true })]),
     skippable: true,
   },
   R06: { id: 'R06', type: 'price', part: 'dist', titleId: 'R06.t', skippable: true },
@@ -471,7 +476,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
     titleId: 'R08.t',
     options: [1, 2, 3, 4, 5, 6, 7]
       .map((n) => opt(String(n), `R08.o${n}`))
-      .concat([opt('8', 'Q01.o4', specify)]),
+      .concat([opt('8', 'Q01.o4', specifyReq)]),
     skippable: true,
   },
   R09: {
@@ -582,7 +587,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
       opt('4', 'RT10.o4'),
       opt('5', 'RT10.o5'),
       opt('7', 'RT10.o7'),
-      opt('6', 'Q01.o4', specify),
+      opt('6', 'Q01.o4', specifyReq),
     ],
     skippable: true,
   },
@@ -593,7 +598,7 @@ export const QUESTIONS: Record<string, QuestionDef> = {
     titleId: 'RT11.t',
     options: [1, 2, 3, 4, 5, 6]
       .map((n) => opt(String(n), `RT11.o${n}`))
-      .concat([opt('7', 'R05.o8', { exclusive: true }), opt('8', 'Q01.o4', specify)]),
+      .concat([opt('7', 'R05.o8', { exclusive: true }), opt('8', 'Q01.o4', specifyReq)]),
     skippable: true,
   },
   RT12: { id: 'RT12', type: 'open', part: 'distT', titleId: 'RT12.t', skippable: true },
@@ -725,8 +730,42 @@ export function priceError(q: QuestionDef, answers: Answers): { amount: number }
   return null;
 }
 
+// spec 3.2 (v1.4) / acceptance 27: "Other (please specify)" and "A feature
+// that isn't listed" need at least 2 non-space characters of text.
+export function specifyMissing(q: QuestionDef, answers: Answers): boolean {
+  const a = answers[q.id];
+  if (!a || typeof a !== 'object') return false;
+  const optByCode = new Map((q.options ?? []).map((o) => [o.code, o]));
+  const short = (txt: string | undefined) => (txt ?? '').trim().length < 2;
+  switch (q.type) {
+    case 'single': {
+      const s = a as SingleAnswer;
+      const o = 'code' in s ? optByCode.get(s.code) : undefined;
+      return !!o?.specifyRequired && short(s.txt);
+    }
+    case 'multi': {
+      return Object.entries(a as MultiAnswer).some(([code, cell]) => {
+        const o = optByCode.get(code);
+        return !!cell?.on && !!o?.specifyRequired && short(cell.txt);
+      });
+    }
+    case 'ranking': {
+      const r = a as RankingAnswer;
+      return Object.keys(r).some((code) => {
+        const o = optByCode.get(code);
+        return (
+          r[code] != null && !!o?.specifyRequired && short(getRankingSpecify(answers, q.id, code))
+        );
+      });
+    }
+    default:
+      return false;
+  }
+}
+
 export function isValid(q: QuestionDef, answers: Answers): boolean {
   const a = answers[q.id];
+  if (specifyMissing(q, answers)) return false;
   switch (q.type) {
     case 'single':
     case 'scale':
@@ -823,7 +862,10 @@ export function buildResponseColumns(
           }
           const m = a as MultiAnswer | undefined;
           const cell = m?.[o.code];
-          cols[`${id}_${o.code}`] = cell?.on ? 1 : cell ? 0 : '';
+          // spec 7.2: once the question was answered, untouched options are 0
+          // ("" only when the question was never answered)
+          const answered = a !== undefined;
+          cols[`${id}_${o.code}`] = cell?.on ? 1 : answered ? 0 : '';
           if (o.specify && cell?.on && cell.txt) cols[`${id}_${o.code}_txt`] = cell.txt;
         }
         break;
@@ -880,4 +922,37 @@ export function getRankingSpecify(answers: Answers, id: string, code: string): s
 
 export function formatEur(amount: number): string {
   return `€${amount.toLocaleString('en-US')}`;
+}
+
+// spec 3.2 / acceptance 22: accepts "70000", "70.000", "70,000", "70 000",
+// "70.000,00", "€ 65,000.50", "65k". Cents after the last separator are
+// dropped (whole euros); "k" = thousand. A single separator followed by
+// exactly 3 digits is a thousands separator ("70.000" = 70000).
+export function parsePrice(raw: string): number | null {
+  let s = raw.toLowerCase().replace(/€/g, '').replace(/\s+/g, '');
+  if (!s) return null;
+  let k = false;
+  if (s.endsWith('k')) {
+    k = true;
+    s = s.slice(0, -1);
+  }
+  s = s.replace(/[^0-9.,]/g, '');
+  if (!/[0-9]/.test(s)) return null;
+  const lastComma = s.lastIndexOf(',');
+  const lastDot = s.lastIndexOf('.');
+  const lastSep = Math.max(lastComma, lastDot);
+  let intPart = s;
+  if (lastSep !== -1) {
+    const after = s.slice(lastSep + 1);
+    const both = lastComma !== -1 && lastDot !== -1;
+    if (!both && /^\d{3}$/.test(after) && lastSep === s.length - 4) {
+      intPart = s; // single separator + exactly 3 trailing digits = thousands
+    } else {
+      intPart = s.slice(0, lastSep); // last separator is the decimal one
+    }
+  }
+  const digits = intPart.replace(/[^0-9]/g, '');
+  if (!digits) return null;
+  const n = Number(digits);
+  return k ? n * 1000 : n;
 }

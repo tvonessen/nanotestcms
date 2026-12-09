@@ -1,8 +1,14 @@
 'use client';
 
-import type React from 'react';
+import React from 'react';
 import { fmt, type SurveyLang, tx } from './i18n';
-import { formatEur, type OptionDef, type PriceAnswer, type QuestionDef } from './questions';
+import {
+  formatEur,
+  type OptionDef,
+  parsePrice,
+  type PriceAnswer,
+  type QuestionDef,
+} from './questions';
 
 // ---------------------------------------------------------------------------
 // Navigation action button: normal Next, dimmed invalid Next, or
@@ -103,6 +109,7 @@ interface OptionCardProps {
   specifyValue?: string;
   onSelect: () => void;
   onSpecifyChange?: (v: string) => void;
+  invalidSignal?: number; // > 0 → validate required "please specify" text (spec 3.2 v1.4)
 }
 
 export function OptionCard(props: OptionCardProps) {
@@ -117,8 +124,24 @@ export function OptionCard(props: OptionCardProps) {
     specifyValue,
     onSelect,
     onSpecifyChange,
+    invalidSignal = 0,
   } = props;
   const role = mode === 'radio' ? 'radio' : 'checkbox';
+  const specifyRef = React.useRef<HTMLInputElement>(null);
+  const [specifyErr, setSpecifyErr] = React.useState(false);
+  const [specifyShake, setSpecifyShake] = React.useState(0);
+  const requiredShort =
+    !!option.specifyRequired && (specifyValue ?? '').trim().length < 2;
+
+  // spec 3.2 (v1.4) / acceptance 27: Next/Enter on a missing required text
+  // shows the message below the field, shakes and focuses it
+  React.useEffect(() => {
+    if (invalidSignal > 0 && selected && requiredShort) {
+      setSpecifyErr(true);
+      setSpecifyShake((n) => n + 1);
+      specifyRef.current?.focus();
+    }
+  }, [invalidSignal, selected, requiredShort]);
   return (
     <div className={`sv-option${selected ? ' sv-selected' : ''}${disabled ? ' sv-disabled' : ''}`}>
       <button
@@ -144,14 +167,27 @@ export function OptionCard(props: OptionCardProps) {
       {option.specify && selected && (
         <div className="sv-specify sv-reveal">
           <input
+            key={specifyShake}
+            ref={specifyRef}
             type="text"
-            className="sv-input sv-specify-input"
+            className={`sv-input sv-specify-input${specifyErr && requiredShort ? ' sv-shake' : ''}`}
             placeholder={tx(option.specifyPhId ?? 'specify', lang)}
             aria-label={tx(option.specifyPhId ?? 'specify', lang)}
+            aria-required={option.specifyRequired ? true : undefined}
+            aria-invalid={specifyErr && requiredShort ? true : undefined}
+            aria-describedby={specifyErr && requiredShort ? 'sv-specify-err' : undefined}
             value={specifyValue ?? ''}
             autoFocus
-            onChange={(e) => onSpecifyChange?.(e.target.value)}
+            onChange={(e) => {
+              onSpecifyChange?.(e.target.value);
+              if (e.target.value.trim().length >= 2) setSpecifyErr(false);
+            }}
           />
+          {specifyErr && requiredShort && (
+            <div id="sv-specify-err" className="sv-error" role="alert">
+              {tx('specify_req', lang)}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -268,10 +304,16 @@ export function PriceField(props: {
   const { lang, value, onChange, error, shakeSignal, onEnter } = props;
   const amount = value?.amount ?? null;
   const dontKnow = value?.dontKnow ?? false;
+  const [raw, setRaw] = React.useState('');
+  const [focused, setFocused] = React.useState(false);
 
-  const onInput = (raw: string) => {
-    const digits = raw.replace(/[^0-9]/g, '').slice(0, 12);
-    onChange({ amount: digits ? Number(digits) : null, dontKnow: false });
+  // spec 3.2 / acceptance 22: while focused the field shows exactly what was
+  // typed; after leaving it shows the amount with thousands separators
+  const shown = focused ? raw : amount != null ? amount.toLocaleString('en-US') : '';
+
+  const onInput = (v: string) => {
+    setRaw(v);
+    onChange({ amount: parsePrice(v), dontKnow: false });
   };
 
   return (
@@ -285,8 +327,13 @@ export function PriceField(props: {
           placeholder={tx('amount_ph', lang)}
           aria-label={tx('amount_aria', lang)}
           disabled={dontKnow}
-          value={amount != null ? amount.toLocaleString('en-US') : ''}
+          value={shown}
           autoFocus
+          onFocus={() => {
+            setFocused(true);
+            setRaw(amount != null ? String(amount) : '');
+          }}
+          onBlur={() => setFocused(false)}
           onChange={(e) => onInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') onEnter();

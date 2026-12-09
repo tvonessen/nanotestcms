@@ -21,6 +21,7 @@ import {
   type RankingAnswer,
   setRankingSpecify,
   singleCode,
+  specifyMissing,
 } from './questions';
 import { ScreenContent, type ScreenCtx } from './screens';
 import {
@@ -28,6 +29,7 @@ import {
   clearDraft,
   type Draft,
   EMAIL_RE,
+  emptyContact,
   hasAnyAnswer,
   initialLang,
   initialState,
@@ -36,7 +38,7 @@ import {
   shuffleExceptLast,
 } from './state';
 
-const LANG_OUT: Record<SurveyLang, string> = { en: 'EN', zh: 'ZH', ja: 'JA' };
+const LANG_OUT: Record<SurveyLang, string> = { en: 'EN', zh: 'ZH', ja: 'JA', ko: 'KO' };
 const NUM_KEYS: Record<string, number> = {
   '1': 0,
   '2': 1,
@@ -108,6 +110,11 @@ export default function SurveyApp({ siteLang }: { siteLang: string }) {
   const prevSeqRef = React.useRef<string[]>([]);
   const prevValidRef = React.useRef(true);
   const nextButtonRef = React.useRef<HTMLButtonElement | null>(null);
+  const activeMsRef = React.useRef(0); // active time so far (spec 7.1)
+  const lastActivityRef = React.useRef(0);
+  const hiddenRef = React.useRef(false);
+  const navLockUntilRef = React.useRef(0); // 300 ms lock after a screen change (spec 3.4)
+  const [navLocked, setNavLocked] = React.useState(false);
   const particlesRef = React.useRef<ParticleCanvasRef>(null);
   const onSubmitRef = React.useRef<() => Promise<void>>(async () => {});
 
@@ -137,9 +144,47 @@ export default function SurveyApp({ siteLang }: { siteLang: string }) {
     };
   }, []);
 
+  // --- active time (spec 7.1): any pause longer than 5 min counts as 5 min ---
+  const tickActivity = React.useCallback(() => {
+    if (hiddenRef.current) return;
+    const now = Date.now();
+    activeMsRef.current += Math.min(now - lastActivityRef.current, 5 * 60 * 1000);
+    lastActivityRef.current = now;
+  }, []);
+
+  React.useEffect(() => {
+    if (!started) return;
+    lastActivityRef.current = Date.now();
+    const onVis = () => {
+      if (document.hidden) {
+        hiddenRef.current = true;
+        saveDraft({ ...stateRef.current, activeMs: activeMsRef.current });
+      } else {
+        hiddenRef.current = false;
+        tickActivity();
+      }
+    };
+    const onHide = () => saveDraft({ ...stateRef.current, activeMs: activeMsRef.current });
+    window.addEventListener('pointerdown', tickActivity, { passive: true });
+    window.addEventListener('keydown', tickActivity);
+    window.addEventListener('touchstart', tickActivity, { passive: true });
+    document.addEventListener('visibilitychange', onVis);
+    window.addEventListener('pagehide', onHide); // draft also saved when the page is hidden/closed (spec 5.5)
+    return () => {
+      window.removeEventListener('pointerdown', tickActivity);
+      window.removeEventListener('keydown', tickActivity);
+      window.removeEventListener('touchstart', tickActivity);
+      document.removeEventListener('visibilitychange', onVis);
+      window.removeEventListener('pagehide', onHide);
+    };
+  }, [started, tickActivity]);
+
   React.useEffect(() => {
     if (!started || state.submitted) return;
-    const t = window.setTimeout(() => saveDraft(stateRef.current), 300);
+    const t = window.setTimeout(
+      () => saveDraft({ ...stateRef.current, activeMs: activeMsRef.current }),
+      300,
+    );
     return () => window.clearTimeout(t);
   }, [state, started]);
 
@@ -196,16 +241,24 @@ export default function SurveyApp({ siteLang }: { siteLang: string }) {
   // --- navigation ------------------------------------------------------------
   const goTo = React.useCallback((target: string, dir: 'fwd' | 'back' = 'fwd') => {
     setAnim(dir);
+    // 300 ms lock after a screen change; the leaving screen gets pointer-events: none (spec 3.4)
+    navLockUntilRef.current = Date.now() + 300;
+    setNavLocked(true);
+    window.setTimeout(() => setNavLocked(false), 300);
     setState((s) => ({ ...s, screen: target }));
     window.scrollTo({ top: 0 });
   }, []);
 
+  const navLockedNow = () => Date.now() < navLockUntilRef.current;
+
   const goNext = React.useCallback(() => {
+    if (navLockedNow()) return;
     const s = stateRef.current;
     goTo(nextOf(buildSequence(s.answers), s.screen));
   }, [goTo]);
 
   const goBack = React.useCallback(() => {
+    if (navLockedNow()) return;
     const s = stateRef.current;
     if (s.screen === 'final' && s.exitAt) {
       const exit = s.exitAt;
@@ -218,7 +271,22 @@ export default function SurveyApp({ siteLang }: { siteLang: string }) {
     if (i > 0) goTo(sq[i - 1], 'back');
   }, [goTo]);
 
+  // Browser Back / Android back gesture = survey Back (spec 3.4, acceptance 24)
+  React.useEffect(() => {
+    if (!started) return;
+    window.history.pushState({ sv: 1 }, '');
+    const onPop = () => {
+      const s = stateRef.current;
+      if (s.submitted || s.screen === 'intro' || s.screen === 'thanks') return;
+      window.history.pushState({ sv: 1 }, ''); // stay on the page
+      goBack();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [started, goBack]);
+
   const finishNow = React.useCallback(() => {
+    if (navLockedNow()) return;
     const s = stateRef.current;
     if (!isQuestionScreen(s.screen) || isGate(s.screen)) return;
     setState((st) => ({ ...st, exitAt: st.screen }));
@@ -383,6 +451,9 @@ export default function SurveyApp({ siteLang }: { siteLang: string }) {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+      // ignore browser shortcuts (Ctrl/Cmd/Alt+key) and IME composition (spec 3.4):
+      // Enter while typing CJK must only confirm the characters, not move on
+      if (e.ctrlKey || e.metaKey || e.altKey || e.isComposing || e.keyCode === 229) return;
       const s = stateRef.current;
       const qq = QUESTIONS[s.screen];
       if (e.key === 'Enter') {
@@ -437,8 +508,12 @@ export default function SurveyApp({ siteLang }: { siteLang: string }) {
     if (!d) return;
     draftRef.current = null;
     setHasDraft(false);
+    activeMsRef.current = d.activeMs ?? 0;
+    lastActivityRef.current = Date.now();
+    hiddenRef.current = false;
     setStarted(true);
-    setState({ ...d, submitted: false });
+    // contact details are never restored from the draft (spec 5.5)
+    setState({ ...d, submitted: false, contact: emptyContact() } as AppState);
   };
   const onRestart = () => {
     clearDraft();
@@ -472,13 +547,14 @@ export default function SurveyApp({ siteLang }: { siteLang: string }) {
     try {
       if (!executeRecaptcha) throw new Error('recaptcha not ready');
       const token = await executeRecaptcha('survey_submit');
+      tickActivity();
       const sq = buildSequence(s.answers);
       const response: Record<string, string | number> = {
         SRC: src,
         RID: s.rid,
         LANG: LANG_OUT[s.lang],
         ...buildResponseColumns(s.answers, s.skipped, sq),
-        TIME_S: s.startTime ? Math.round((Date.now() - s.startTime) / 1000) : 0,
+        TIME_S: Math.round(activeMsRef.current / 1000), // active time only (spec 7.1)
         COMPLETE: s.exitAt ? 0 : 1,
         EXIT_AT: s.exitAt ?? '',
         G2_1: s.g2['1'] ? 1 : 0,
@@ -522,14 +598,16 @@ export default function SurveyApp({ siteLang }: { siteLang: string }) {
       setSubmitState('error');
       setSubmitShakeSignal((n) => n + 1);
     }
-  }, [executeRecaptcha, src, submitState]);
+  }, [executeRecaptcha, src, submitState, tickActivity]);
   onSubmitRef.current = onSubmit;
 
   // --- derived nav state ---------------------------------------------------------
   const skippable = q?.skippable && !isGate(screen);
   let navMode: NavMode = 'next';
-  if (isQuestionScreen(screen) && !isGate(screen) && !valid) {
-    navMode = skippable ? 'skip' : 'invalid';
+  if (q && isQuestionScreen(screen) && !isGate(screen) && !valid) {
+    // spec 3.2 (v1.4): a selected option with missing required text keeps the
+    // dimmed Next — it must not turn into "Hold to skip"
+    navMode = skippable && !specifyMissing(q, state.answers) ? 'skip' : 'invalid';
   }
   const showNav = screen !== 'intro' && screen !== 'thanks';
   const canBack = idx > 0;
@@ -664,7 +742,10 @@ export default function SurveyApp({ siteLang }: { siteLang: string }) {
       </header>
 
       <main className="sv-main">
-        <div className={`sv-card sv-screen sv-anim-${anim}`} key={screen}>
+        <div
+          className={`sv-card sv-screen sv-anim-${anim}${navLocked ? ' sv-navlock' : ''}`}
+          key={screen}
+        >
           <div className="sv-langfade" key={fadeKey}>
             <ScreenContent ctx={ctx} />
           </div>
