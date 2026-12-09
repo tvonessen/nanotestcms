@@ -7,8 +7,8 @@ import validateCaptcha from './validate-captcha';
 // then the two records are created via the local API with overrideAccess.
 
 const RID_RE = /^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/;
-type SurveyLangCode = 'en' | 'zh' | 'ja';
-const LANGS: readonly SurveyLangCode[] = ['en', 'zh', 'ja'];
+type SurveyLangCode = 'en' | 'zh' | 'ja' | 'ko';
+const LANGS: readonly SurveyLangCode[] = ['en', 'zh', 'ja', 'ko'];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const KEY_RE = /^[A-Za-z0-9_]{1,20}$/;
 const MAX_ANSWER_KEYS = 300;

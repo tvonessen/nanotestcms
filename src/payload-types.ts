@@ -3871,7 +3871,7 @@ export interface SurveyResponse {
   /**
    * Language active when Submit was clicked.
    */
-  lang: 'en' | 'zh' | 'ja';
+  lang: 'en' | 'zh' | 'ja' | 'ko';
   /**
    * Seconds from "Start the survey" to Submit.
    */

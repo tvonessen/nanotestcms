@@ -1,4 +1,4 @@
-import { Barlow, Barlow_Semi_Condensed, Noto_Sans_JP, Noto_Sans_SC } from 'next/font/google';
+import { Barlow, Barlow_Semi_Condensed, Noto_Sans_JP, Noto_Sans_KR, Noto_Sans_SC } from 'next/font/google';
 import type React from 'react';
 import '@/styles/survey.css';
 
@@ -27,11 +27,17 @@ const notoJP = Noto_Sans_JP({
   variable: '--font-noto-jp',
   display: 'swap',
 });
+const notoKR = Noto_Sans_KR({
+  subsets: ['latin'],
+  weight: ['400', '500', '700'],
+  variable: '--font-noto-kr',
+  display: 'swap',
+});
 
 export default function TimSurveyLayout({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className={`tim-survey ${barlow.variable} ${barlowCondensed.variable} ${notoSC.variable} ${notoJP.variable}`}
+      className={`tim-survey ${barlow.variable} ${barlowCondensed.variable} ${notoSC.variable} ${notoJP.variable} ${notoKR.variable}`}
     >
       {children}
     </div>

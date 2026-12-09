@@ -51,6 +51,7 @@ export const SurveyResponses: CollectionConfig = {
         { label: 'English', value: 'en' },
         { label: '中文', value: 'zh' },
         { label: '日本語', value: 'ja' },
+        { label: '한국어', value: 'ko' },
       ],
       admin: { description: 'Language active when Submit was clicked.' },
     },
