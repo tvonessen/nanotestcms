@@ -25,6 +25,14 @@
   font-size: 17px;
   line-height: 1.5;
   min-height: 40vh;
+  /* phones: no double-tap zoom delay, no grey tap flash (spec 3.4) */
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 300 ms lock after a screen change: leaving screen ignores input (spec 3.4) */
+.sv-navlock {
+  pointer-events: none;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -66,6 +74,20 @@
   overflow-wrap: anywhere;
 }
 
+/* Korean (spec 12.4): Noto Sans KR, word-break keep-all, no line-break strict */
+.tim-survey .sv-root[lang="ko"] {
+  --font-body:
+    var(--font-barlow), var(--font-noto-kr), "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.tim-survey .sv-root[lang="ko"] h1,
+.tim-survey .sv-root[lang="ko"] h2 {
+  line-height: 1.35;
+  font-weight: 700;
+}
+
 .tim-survey .sv-root {
   max-width: 720px;
   margin: 0 auto;
@@ -74,11 +96,16 @@
 .tim-survey h1,
 .tim-survey h2 {
   font-family: var(--font-head);
-  font-size: 32px;
   font-weight: 600;
   line-height: 1.18;
   text-wrap: balance;
   margin: 0 0 20px;
+}
+.tim-survey h1 {
+  font-size: 32px;
+}
+.tim-survey h2 {
+  font-size: 25px; /* spec 8: 32 px is the intro h1 only */
 }
 .tim-survey p {
   margin: 0 0 20px;
@@ -423,6 +450,10 @@
   border: 1.5px solid var(--muted);
   color: var(--muted);
   font-weight: 500;
+  /* phones: no iOS long-press menu, no text selection (spec 3.4) */
+  -webkit-touch-callout: none;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .sv-skip-fill {
   position: absolute;
@@ -900,6 +931,11 @@
   .sv-keychip,
   .sv-kbtip {
     display: none;
+  }
+  /* keychip hidden → only 2 visible children, so the label must not fall
+     into the 24 px icon column (spec 8.5a/8.6, NOTE 9.12. #1) */
+  .sv-option-btn {
+    grid-template-columns: 24px 1fr;
   }
   .sv-specify {
     padding-left: 36px;

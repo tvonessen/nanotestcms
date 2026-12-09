@@ -92,6 +92,26 @@ const ParticleCanvas = React.forwardRef<ParticleCanvasRef>((_props, ref) => {
   const particlesRef = React.useRef<Particle[]>([]);
   const rafRef = React.useRef<number>(0);
   const darkRef = React.useRef(false);
+  const lastTimeRef = React.useRef(0);
+
+  // Keep the canvas backing store in sync with size AND pixel density, so
+  // particles stay sharp when the window moves to a screen with another
+  // devicePixelRatio (spec: Display).
+  const ensureSize = React.useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.round(window.innerWidth * dpr);
+    const h = Math.round(window.innerHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      canvas.style.width = `${window.innerWidth}px`;
+      canvas.style.height = `${window.innerHeight}px`;
+    }
+    const ctx = canvas.getContext('2d');
+    ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }, []);
 
   const stopIfEmpty = React.useCallback(() => {
     if (particlesRef.current.length === 0 && rafRef.current) {
@@ -107,16 +127,24 @@ const ParticleCanvas = React.forwardRef<ParticleCanvasRef>((_props, ref) => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ensureSize();
+    ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+    // Time-based motion (spec 9.13): one "frame" always means 1/60 s,
+    // independent of the display refresh rate — same speed and lifetime on
+    // 60, 120 and 144 Hz screens.
+    const now = performance.now();
+    const factor = lastTimeRef.current ? Math.min(3, (now - lastTimeRef.current) / 16.67) : 1;
+    lastTimeRef.current = now;
+    const drag = 0.985 ** factor;
     const ps = particlesRef.current;
     for (let i = ps.length - 1; i >= 0; i--) {
       const p = ps[i];
-      p.vx *= 0.985;
-      p.vy = p.vy * 0.985 + p.g;
-      p.x += p.vx;
-      p.y += p.vy;
-      p.life--;
-      p.rot += p.rotV;
+      p.vx *= drag;
+      p.vy = p.vy * drag + p.g * factor;
+      p.x += p.vx * factor;
+      p.y += p.vy * factor;
+      p.life -= factor;
+      p.rot += p.rotV * factor;
       if (p.life <= 0) {
         ps.splice(i, 1);
         continue;
@@ -160,15 +188,7 @@ const ParticleCanvas = React.forwardRef<ParticleCanvasRef>((_props, ref) => {
       if (!canvas) return;
       const spec = KIND_SPEC[kind];
       const colors = pickColors(darkRef.current);
-      const dpr = window.devicePixelRatio || 1;
-      if (canvas.width !== window.innerWidth * dpr) {
-        canvas.width = window.innerWidth * dpr;
-        canvas.height = window.innerHeight * dpr;
-        canvas.style.width = `${window.innerWidth}px`;
-        canvas.style.height = `${window.innerHeight}px`;
-      }
-      const ctx = canvas.getContext('2d');
-      ctx?.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ensureSize();
       for (let i = 0; i < spec.count; i++) {
         const angle =
           kind === 'next' || kind === 'gate'
@@ -190,10 +210,29 @@ const ParticleCanvas = React.forwardRef<ParticleCanvasRef>((_props, ref) => {
           color: colors[Math.random() < 0.04 ? 3 : Math.floor(Math.random() * 3)],
         });
       }
+      lastTimeRef.current = 0; // restart the time base with the new burst
       if (!rafRef.current) rafRef.current = requestAnimationFrame(frame);
     },
-    [frame],
+    [frame, ensureSize],
   );
+
+  // Re-check size/pixel density on resize and when the DPR changes (window
+  // moved to another screen).
+  React.useEffect(() => {
+    let dprMq: MediaQueryList | null = null;
+    const onDpr = () => {
+      ensureSize();
+      if (dprMq) dprMq.removeEventListener('change', onDpr);
+      dprMq = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+      dprMq.addEventListener('change', onDpr);
+    };
+    onDpr();
+    window.addEventListener('resize', ensureSize);
+    return () => {
+      window.removeEventListener('resize', ensureSize);
+      dprMq?.removeEventListener('change', onDpr);
+    };
+  }, [ensureSize]);
 
   React.useImperativeHandle(ref, () => ({ burst }), [burst]);
 
